@@ -15,7 +15,71 @@ mod renderer;
 mod triangle;
 mod poly_mesh;
 mod obj_loader;
+mod gemstone;
+
+use glam::Vec3;
+
+use camera::Camera;
+use film::Film;
+use gemstone::Gemstone;
+use light::Light;
+use material::Material;
+use renderer::render;
+use scene::Scene;
+use transform::Transform;
 
 fn main() {
-    println!("Chaos Emerald Ray Tracer");
+
+    let mut scene = Scene::new();
+
+    let emerald_material = Material::new(
+        Vec3::new(0.02, 0.65, 0.12),
+        Vec3::new(0.9, 0.9, 0.9),
+        80.0,
+    );
+
+    let emerald_transform = Transform::new(
+        Vec3::ZERO,
+        Vec3::ZERO,
+        Vec3::ONE,
+    );
+
+    let emerald = Gemstone::create(
+        7,
+        emerald_material,
+        emerald_transform,
+    );
+
+    scene.add_shape(emerald);
+
+    scene.add_light(Light::new(
+        Vec3::new(-3.0, 5.0, 4.0),
+        Vec3::splat(1.0),
+    ));
+    scene.add_light(Light::new(
+        Vec3::new(4.0, 3.0, 5.0),
+        Vec3::splat(0.35),
+    ));
+
+    let camera = Camera::new(
+        Vec3::new(3.0, 1.5, 5.0),
+        Vec3::ZERO,
+        Vec3::Y,
+        16.0 / 9.0,
+        35.0,
+    );
+
+    let mut film = Film::new(800, 450);
+
+    render(
+        &camera,
+        &mut film,
+        &scene,
+        Vec3::new(0.025, 0.025, 0.04),
+    );
+
+    film.save("emerald_test.png")
+        .expect("Failed to save emerald image");
+
+    println!("Rendered emerald_test.png!");
 }
