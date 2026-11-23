@@ -16,6 +16,7 @@ mod triangle;
 mod poly_mesh;
 mod obj_loader;
 mod gemstone;
+mod refraction;
 
 use glam::Vec3;
 
@@ -33,10 +34,12 @@ fn main() {
     let mut scene = Scene::new();
 
     let emerald_material = Material::new(
-        Vec3::new(0.02, 0.65, 0.12),
-        Vec3::new(0.9, 0.9, 0.9),
-        80.0,
-    );
+        Vec3::new(0.02, 0.45, 0.12),
+        Vec3::ONE,
+        100.0,
+    )
+    .with_refractive_index(1.57)
+    .with_absorption(Vec3::new(0.08, 0.025, 0.06));
 
     let emerald_transform = Transform::new(
         Vec3::ZERO,
@@ -60,7 +63,11 @@ fn main() {
         Vec3::new(4.0, 3.0, 5.0),
         Vec3::splat(0.35),
     ));
-
+    scene.add_light(Light::new(
+        Vec3::new(0.0, 2.0, -4.0),
+        Vec3::splat(1.5),
+    ));
+    
     let camera = Camera::new(
         Vec3::new(3.0, 1.5, 5.0),
         Vec3::ZERO,
@@ -75,7 +82,7 @@ fn main() {
         &camera,
         &mut film,
         &scene,
-        Vec3::new(0.025, 0.025, 0.04),
+        Vec3::new(0.35, 0.40, 0.45),
     );
 
     film.save("emerald_test.png")
