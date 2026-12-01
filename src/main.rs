@@ -64,7 +64,7 @@ fn main() {
         Vec3::splat(0.35),
     ));
     scene.add_light(Light::new(
-        Vec3::new(0.0, 2.0, -4.0),
+        Vec3::new(-2.0, -1.0, -4.0),
         Vec3::splat(1.5),
     ));
     

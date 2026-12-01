@@ -118,6 +118,8 @@ impl Shape for Sphere {
             material: self.material.clone(),
             u,
             v,
+            facet_id: None,
+            facet_centroid: None,
         })
     }
 }

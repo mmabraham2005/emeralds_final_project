@@ -1,5 +1,6 @@
-
 use glam::Vec3;
+
+use crate::hit::Hit;
 
 use crate::camera::Camera;
 use crate::film::Film;
@@ -162,14 +163,28 @@ fn trace_ray(
 
         color *= attenuation;
     }
-    let direct_color = shade_pixel(
+
+    let surface_color = hit.material.diffuse * 0.15;
+    color += surface_color;
+
+    let highlights = gemstone_highlights(
         &hit,
         ray.origin(),
         scene,
+        normal,
+        reflectance,
     );
 
-    color = color * 0.65 + direct_color * 0.35;
+    color += highlights * 2.0;
 
+    if !inside {
+        color += transmitted_facet_light(
+            &hit,
+            &ray,
+            scene,
+            normal,
+        );
+    }
     color
 }
 
@@ -182,12 +197,18 @@ fn light_transmittance(
     let mut transmission = Vec3::ONE;
 
     let mut ray_origin = origin;
+    let mut ray_direction = direction.normalize();
     let mut remaining_distance = max_distance;
 
-    let mut absorption: Option<Vec3> = None;
+    let mut inside = false;
+    let mut absorption = Vec3::ZERO;
 
-    for _ in 0..8 {
-        let ray = Ray::new(ray_origin, direction);
+    for _ in 0..16 {
+        if remaining_distance <= EPS {
+            break;
+        }
+
+        let ray = Ray::new(ray_origin, ray_direction);
 
         let hit = match scene.hit(
             &ray,
@@ -198,15 +219,16 @@ fn light_transmittance(
             None => break,
         };
 
-        let segment_distance =
-            hit.t * direction.length();
+        let segment_distance = hit.t * ray_direction.length();
 
-        if let Some(absorption_coefficients) = absorption {
-            transmission *= Vec3::new(
-                (-absorption_coefficients.x * segment_distance).exp(),
-                (-absorption_coefficients.y * segment_distance).exp(),
-                (-absorption_coefficients.z * segment_distance).exp(),
+        if inside {
+            let attenuation = Vec3::new(
+                (-absorption.x * segment_distance).exp(),
+                (-absorption.y * segment_distance).exp(),
+                (-absorption.z * segment_distance).exp(),
             );
+
+            transmission *= attenuation;
         }
 
         let refractive_index = hit.material.refractive_index;
@@ -215,7 +237,7 @@ fn light_transmittance(
             return Vec3::ZERO;
         }
 
-        let incident = direction.normalize();
+        let incident = ray_direction.normalize();
         let outward_normal = hit.normal.normalize();
 
         let entering = incident.dot(outward_normal) < 0.0;
@@ -225,7 +247,6 @@ fn light_transmittance(
         } else {
             -outward_normal
         };
-
         let eta_ratio = if entering {
             1.0 / refractive_index
         } else {
@@ -236,10 +257,15 @@ fn light_transmittance(
             .dot(normal)
             .clamp(0.0, 1.0);
 
-        if refract(incident, normal, eta_ratio).is_none() {
-            return Vec3::ZERO;
-        }
-
+        let refracted_direction = match refract(
+            incident,
+            normal,
+            eta_ratio,
+        ) {
+            Some(direction) => direction,
+            None => return Vec3::ZERO,
+        };
+        
         let reflectance = schlick_reflectance(
             cos_theta,
             refractive_index,
@@ -248,24 +274,26 @@ fn light_transmittance(
         transmission *= 1.0 - reflectance;
 
         if entering {
-            absorption = Some(hit.material.absorption);
+            inside = true;
+            absorption = hit.material.absorption;
         } else {
-            absorption = None;
+            inside = false;
+            absorption = Vec3::ZERO;
         }
 
-        let advance = segment_distance + EPS;
+        remaining_distance -= segment_distance + EPS;
 
-        remaining_distance -= advance;
+        ray_direction = refracted_direction.normalize();
 
-        if remaining_distance <= EPS {
-            break;
-        }
-
-        ray_origin = hit.point + direction.normalize() * EPS;
+        ray_origin = hit.point + ray_direction * EPS;
 
         if transmission.max_element() < 0.001 {
             return Vec3::ZERO;
         }
+    }
+
+    if inside {
+        return Vec3::ZERO;
     }
 
     transmission
@@ -294,7 +322,6 @@ pub fn shade_pixel(
         let l = to_light / distance;
 
         let shadow_origin = p + n * EPS;
-        let shadow_ray = Ray::new(shadow_origin, l);
 
         let light_transmission = light_transmittance(
             shadow_origin,
@@ -390,4 +417,159 @@ fn gemstone_highlights(
     }
 
     highlights
+}
+
+
+fn transmitted_facet_light(
+    hit: &Hit,
+    ray: &Ray,
+    scene: &Scene,
+    normal: Vec3,
+) -> Vec3 {
+    let mut transmitted_color = Vec3::ZERO;
+
+    let refractive_index = hit.material.refractive_index;
+
+    if refractive_index <= 1.0001 {
+        return transmitted_color;
+    }
+
+    let Some(centroid) = hit.facet_centroid else {
+        return transmitted_color;
+    };
+
+    let view_direction = (centroid - ray.origin()).normalize();
+
+    let Some(internal_direction) = refract(
+        view_direction,
+        normal,
+        1.0 / refractive_index,
+    ) else {
+        return transmitted_color;
+    };
+
+    let entry_cosine = (-view_direction.dot(normal))
+        .clamp(0.0, 1.0);
+
+    let entry_reflectance = schlick_reflectance(
+        entry_cosine,
+        refractive_index,
+    );
+
+    let entry_transmission = 1.0 - entry_reflectance;
+
+    let internal_origin = centroid - normal * EPS;
+
+    let internal_ray = Ray::new(
+        internal_origin,
+        internal_direction,
+    );
+
+    let Some(exit_hit) = scene.hit(
+        &internal_ray,
+        EPS,
+        f32::INFINITY,
+    ) else {
+        return transmitted_color;
+    };
+
+    let exit_outward_normal = exit_hit.normal.normalize();
+    let exit_normal = -exit_outward_normal;
+
+    let Some(external_direction) = refract(
+        internal_direction,
+        exit_normal,
+        refractive_index,
+    ) else {
+        return transmitted_color;
+    };
+    let exit_cosine = (-internal_direction.dot(exit_normal))
+        .clamp(0.0, 1.0);
+
+    let exit_reflectance = schlick_reflectance(
+        exit_cosine,
+        refractive_index,
+    );
+
+    let exit_transmission = 1.0 - exit_reflectance;
+
+    let internal_distance = exit_hit.t;
+    let absorption = hit.material.absorption;
+
+    let attenuation = Vec3::new(
+        (-absorption.x * internal_distance).exp(),
+        (-absorption.y * internal_distance).exp(),
+        (-absorption.z * internal_distance).exp(),
+    );
+
+    for light in &scene.lights {
+        let to_light = light.position - exit_hit.point;
+        let light_distance = to_light.length();
+
+        if light_distance <= EPS {
+            continue;
+        }
+
+        let light_direction = to_light / light_distance;
+
+        let exit_facing = exit_outward_normal
+            .dot(light_direction)
+            .max(0.0);
+
+        if exit_facing <= 0.0 {
+            continue;
+        }
+
+        let light_ray = Ray::new(
+            exit_hit.point + exit_outward_normal * EPS,
+            light_direction,
+        );
+
+        if scene.hit(
+            &light_ray,
+            EPS,
+            light_distance - EPS,
+        ).is_some() {
+            continue;
+        }
+
+        let alignment = external_direction.dot(light_direction);
+
+        if alignment <= 0.0 {
+            continue;
+        }
+
+        let perpendicular_distance = (
+            to_light - external_direction * alignment * light_distance
+        ).length();
+
+        let path_tolerance = 0.25;
+
+        let path_match = (
+            -(perpendicular_distance * perpendicular_distance)
+                / (2.0 * path_tolerance * path_tolerance)
+        ).exp().powf(1.5);
+
+        if path_match < 0.01 {
+            continue;
+        }
+
+        let distance_attenuation =
+            1.0 / (1.0 + 0.05 * light_distance * light_distance);
+
+        let transmission =
+            entry_transmission * exit_transmission;
+
+        transmitted_color +=
+            light.intensity
+            * hit.material.diffuse
+            * attenuation
+            * transmission
+            * path_match
+            * exit_facing
+            * distance_attenuation
+            * 2.0;
+    }
+
+    transmitted_color
 }

@@ -102,7 +102,7 @@ impl Shape for PolyMesh {
         let mut closest_hit: Option<Hit> = None;
         let mut closest_t = t_max;
 
-        for triangle in &self.triangles {
+       for (facet_id, triangle) in self.triangles.iter().enumerate() {
 
             let vertices = self.triangle_vertices(triangle);
             let normals = self.triangle_normals(triangle);
@@ -134,6 +134,16 @@ impl Shape for PolyMesh {
 
                 closest_t = local_hit.t;
 
+                
+                let local_centroid = (
+                    vertices[0] + vertices[1] + vertices[2]
+                ) / 3.0;
+
+                let world_centroid =
+                    self.transform.point_to_world(local_centroid);
+
+                closest_t = local_hit.t;
+
                 closest_hit = Some(Hit {
                     t: local_hit.t,
                     point: world_point,
@@ -141,7 +151,10 @@ impl Shape for PolyMesh {
                     material: self.material.clone(),
                     u: 0.0,
                     v: 0.0,
+                    facet_id: Some(facet_id),
+                    facet_centroid: Some(world_centroid),
                 });
+
             }
         }
 

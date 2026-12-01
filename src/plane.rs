@@ -88,6 +88,8 @@ impl Shape for Plane {
             material: self.material.clone(),
             u: 0.0,
             v: 0.0,
+            facet_id: None,
+            facet_centroid: None,
         })
     }
 }
