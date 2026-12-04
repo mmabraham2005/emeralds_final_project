@@ -14,7 +14,7 @@ use crate::refraction::{
 };
 
 const EPS: f32 = 0.001;
-const MAX_DEPTH: u32 = 5;
+const MAX_DEPTH: u32 = 6;
 
 pub fn render(
     camera: &Camera,
@@ -27,18 +27,31 @@ pub fn render(
 
     for y in 0..height {
         for x in 0..width {
-            let s = (x as f32 + 0.5) / width as f32;
-            let t = 1.0 - (y as f32 + 0.5) / height as f32;
+            let offsets = [
+                (0.25, 0.25),
+                (0.75, 0.25),
+                (0.25, 0.75),
+                (0.75, 0.75),
+            ];
 
-            let ray = camera.ray(s, t);
+            let mut color = Vec3::ZERO;
 
-            let color = trace_ray(
-                ray,
-                scene,
-                background,
-                MAX_DEPTH,
-                false,
-            );
+            for (dx, dy) in offsets {
+                let s = (x as f32 + dx) / width as f32;
+                let t = 1.0 - (y as f32 + dy) / height as f32;
+
+                let ray = camera.ray(s, t);
+
+                color += trace_ray(
+                    ray,
+                    scene,
+                    background,
+                    MAX_DEPTH,
+                    false,
+                );
+            }
+
+            color /= offsets.len() as f32;
 
             film.set_pixel(
                 x,
@@ -164,8 +177,11 @@ fn trace_ray(
         color *= attenuation;
     }
 
-    let surface_color = hit.material.diffuse * 0.15;
+    let surface_color = hit.material.diffuse * 0.02;
     color += surface_color;
+
+    let facet_lighting = facet_surface_lighting(&hit, scene);
+    color += facet_lighting * 0.65;
 
     let highlights = gemstone_highlights(
         &hit,
@@ -175,7 +191,7 @@ fn trace_ray(
         reflectance,
     );
 
-    color += highlights * 2.0;
+    color += highlights * 1.0;
 
     if !inside {
         color += transmitted_facet_light(
@@ -419,6 +435,55 @@ fn gemstone_highlights(
     highlights
 }
 
+fn facet_surface_lighting(
+    hit: &Hit,
+    scene: &Scene,
+) -> Vec3 {
+    let mut lighting = Vec3::ZERO;
+
+    let normal = hit.normal.normalize();
+
+    for light in &scene.lights {
+        let to_light = light.position - hit.point;
+        let distance = to_light.length();
+
+        if distance <= EPS {
+            continue;
+        }
+
+        let light_direction = to_light / distance;
+
+        let diffuse_factor = normal.dot(light_direction).max(0.0);
+
+        if diffuse_factor <= 0.0 {
+            continue;
+        }
+
+        let shadow_ray = Ray::new(
+            hit.point + normal * EPS,
+            light_direction,
+        );
+
+        if scene.any_hit(
+            &shadow_ray,
+            EPS,
+            distance - EPS,
+        ) {
+            continue;
+        }
+
+        let distance_attenuation =
+            1.0 / (1.0 + 0.05 * distance * distance);
+
+        lighting +=
+            hit.material.diffuse
+            * light.intensity
+            * diffuse_factor
+            * distance_attenuation;
+    }
+
+    lighting
+}
 
 fn transmitted_facet_light(
     hit: &Hit,
@@ -568,7 +633,7 @@ fn transmitted_facet_light(
             * path_match
             * exit_facing
             * distance_attenuation
-            * 2.0;
+            * 1.0;
     }
 
     transmitted_color
