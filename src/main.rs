@@ -98,16 +98,18 @@ for (i, (diffuse, absorption)) in emerald_materials.iter().enumerate() {
 }
 
     scene.add_light(Light::new(
-        Vec3::new(-3.0, 5.0, 4.0),
+        Vec3::new(-4.0, 5.0, 8.0),
+        Vec3::new(2.2, 2.2, 2.2),
+    ));
+
+    scene.add_light(Light::new(
+        Vec3::new(5.0, 1.0, 7.0),
         Vec3::splat(1.0),
     ));
+
     scene.add_light(Light::new(
-        Vec3::new(4.0, 3.0, 5.0),
-        Vec3::splat(0.35),
-    ));
-    scene.add_light(Light::new(
-        Vec3::new(-2.0, -1.0, -4.0),
-        Vec3::splat(1.5),
+        Vec3::new(0.0, 4.0, -7.0),
+        Vec3::splat(3.0),
     ));
     
     let camera = Camera::new(
@@ -124,7 +126,7 @@ for (i, (diffuse, absorption)) in emerald_materials.iter().enumerate() {
         &camera,
         &mut film,
         &scene,
-        Vec3::new(0.35, 0.40, 0.45),
+        Vec3::new(0.001, 0.002, 0.008),
     );
 
     film.save("emerald_test.png")

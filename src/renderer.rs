@@ -1,11 +1,11 @@
 use glam::Vec3;
 
 use crate::hit::Hit;
-
 use crate::camera::Camera;
 use crate::film::Film;
 use crate::ray::Ray;
 use crate::scene::Scene;
+use std::f32::consts::{PI, TAU};
 
 use crate::refraction::{
     refract,
@@ -79,7 +79,7 @@ fn trace_ray(
         f32::INFINITY,
     ) {
         Some(hit) => hit,
-        None => return background,
+        None => return space_background(ray.direction(), background),
     };
 
     let refractive_index = hit.material.refractive_index;
@@ -637,4 +637,60 @@ fn transmitted_facet_light(
     }
 
     transmitted_color
+}
+
+fn space_background(direction: Vec3, base: Vec3) -> Vec3 {
+    let direction = direction.normalize();
+
+    let u = (direction.z.atan2(direction.x) / TAU + 0.5)
+        .rem_euclid(1.0);
+
+    let v = (direction.y.clamp(-1.0, 1.0).acos() / PI)
+        .clamp(0.0, 0.999999);
+
+    let grid_width = 500.0;
+    let grid_height = 250.0;
+
+    let grid_x = u * grid_width;
+    let grid_y = v * grid_height;
+
+    let cell_x = grid_x.floor();
+    let cell_y = grid_y.floor();
+
+    let local_x = grid_x.fract();
+    let local_y = grid_y.fract();
+
+    let seed = cell_x * 127.1 + cell_y * 311.7;
+    let random = (seed.sin() * 43758.5453).fract().abs();
+
+    if random < 0.96 {
+        return base;
+    }
+
+    let center_x = (seed * 1.7).sin().abs();
+    let center_y = (seed * 2.3).cos().abs();
+
+    let dx = local_x - center_x;
+    let dy = local_y - center_y;
+
+    let distance = (dx * dx + dy * dy).sqrt();
+
+    let radius = 0.045 + random * 0.035;
+
+    let glow_radius = radius * 2.0;
+
+    if distance > glow_radius {
+        return base;
+    }
+
+    let brightness = 0.70 + random * 0.70;
+
+    let core = (1.0 - distance / radius).clamp(0.0, 1.0);
+    let glow = (-distance * distance / (2.0 * glow_radius * glow_radius)).exp();
+
+    let star_intensity = brightness * (core.powf(0.5) * 1.0 + glow * 0.10);
+
+    let star_color = Vec3::new(0.85, 0.90, 1.0);
+
+    base + star_color * star_intensity
 }
