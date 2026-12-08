@@ -188,8 +188,8 @@ The comparison uses a single green emerald with the same geometry, material, cam
 | Setting | Value |
 |---|---:|
 | Image resolution | 1200 × 675 |
-| Aspect ratio | 16:9 |
-| Supersampling | 2 × 2 samples per pixel |
+| Triangle Count | 294 |
+| Thread Count | 12 |
 | Number of gemstones | 7 |
 | Gemstone mesh | 7 sides per stone |
 | Rendering method | CPU ray tracing |
