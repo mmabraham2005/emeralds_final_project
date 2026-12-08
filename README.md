@@ -272,5 +272,5 @@ The gemstone geometry and space background are procedurally generated within the
 - **Final render:** `chaos_emerald.png`
 - **Before-and-after comparison:** `chaos_emerald_before.png, chaos_emerald_after.png`
 - **Bug/fix demonstration:** `bug_before.png, bug_after.png`
-- **Poster:** `https://drive.google.com/file/d/1E2s3FXBAQ8qOfJPX88LdEmuHjiYOOxSV/view?usp=drive_link`
+- **Poster:** `https://drive.google.com/file/d/1k3qGQ-S5lUZK-eLz4l6ecQWco67zk_T5/view?usp=sharing`
 - **5-minute narrated video:** `https://drive.google.com/file/d/1HnDK0FSLLSFwMUIqPyQAOKP4MYSJb6pM/view?usp=drive_link`
