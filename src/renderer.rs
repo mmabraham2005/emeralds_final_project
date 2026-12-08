@@ -396,10 +396,7 @@ pub fn shade_pixel(
     let n = hit.normal;
     let v = (eye - p).normalize();
 
-    let diffuse_color = match &hit.material.texture {
-        Some(texture) => texture.sample(hit.u, hit.v),
-        None => hit.material.diffuse,
-    };
+    let diffuse_color = hit.material.diffuse;
 
     let ambient = 0.12 * diffuse_color;
     let mut color = ambient;
@@ -809,51 +806,4 @@ fn space_background(direction: Vec3, base: Vec3) -> Vec3 {
         }
     }
     color
-}
-
-fn shooting_stars(u: f32, v: f32) -> Vec3 {
-    let trails = [
-        (0.24, 0.46, 0.29, 0.44),
-        (0.38, 0.35, 0.43, 0.33),
-        (0.65, 0.58, 0.70, 0.56),
-        (0.78, 0.28, 0.82, 0.26),
-    ];
-
-    let mut result = Vec3::ZERO;
-    let px = u * 2.0;
-
-    for (x0, y0, x1, y1) in trails {
-        let x0 = x0 * 2.0;
-        let x1 = x1 * 2.0;
-
-        let vx = x1 - x0;
-        let vy = y1 - y0;
-        let length_squared = vx * vx + vy * vy;
-
-        let t = (((px - x0) * vx + (v - y0) * vy)
-            / length_squared)
-            .clamp(0.0, 1.0);
-
-        let closest_x = x0 + t * vx;
-        let closest_y = y0 + t * vy;
-
-        let dx = px - closest_x;
-        let dy = v - closest_y;
-        let distance = (dx * dx + dy * dy).sqrt();
-
-        let core_width: f32 = 0.0018;
-        let glow_width: f32 = 0.006;
-
-        let core = (-distance * distance
-            / (2.0 * core_width * core_width)).exp();
-
-        let glow = (-distance * distance
-            / (2.0 * glow_width * glow_width)).exp();
-
-        let intensity = core * 0.65 + glow * 0.08;
-
-        result += Vec3::new(0.82, 0.91, 1.0) * intensity;
-    }
-
-    result
 }

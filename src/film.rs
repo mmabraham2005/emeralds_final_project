@@ -24,10 +24,6 @@ impl Film {
         self.height
     }
 
-    pub fn set_pixel(&mut self, x: u32, y: u32, color: Vec3) {
-        let index = (y * self.width + x) as usize;
-        self.pixels[index] = color;
-    }
 
     pub fn save(&self, filename: &str) -> image::ImageResult<()> {
         let mut image = RgbImage::new(self.width, self.height);

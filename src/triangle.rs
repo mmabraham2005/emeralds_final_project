@@ -1,4 +1,3 @@
-
 use glam::Vec3;
 
 #[derive(Debug, Clone, Copy)]
@@ -6,10 +5,6 @@ pub struct TriangleHit {
     pub t: f32,
     pub point: Vec3,
     pub normal: Vec3,
-
-    pub alpha: f32,
-    pub beta: f32,
-    pub gamma: f32,
 }
 
 pub struct Triangle;
@@ -37,7 +32,7 @@ impl Triangle {
             return None;
         }
 
-        let inverse_determinant = 1.0/determinant;
+        let inverse_determinant = 1.0 / determinant;
 
         let s = origin - a;
         let beta = inverse_determinant * s.dot(h);
@@ -78,9 +73,6 @@ impl Triangle {
             t,
             point,
             normal,
-            alpha,
-            beta,
-            gamma,
         })
     }
 }

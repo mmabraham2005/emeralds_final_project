@@ -1,4 +1,3 @@
-
 mod ray;
 mod camera;
 mod film;
@@ -7,19 +6,15 @@ mod material;
 mod light;
 mod hit;
 mod shape;
-mod sphere;
-mod texture;
 mod plane;
 mod scene;
 mod renderer;
 mod triangle;
 mod poly_mesh;
-mod obj_loader;
 mod gemstone;
 mod refraction;
 
 use glam::Vec3;
-use std::time::Instant;
 use camera::Camera;
 use film::Film;
 use gemstone::Gemstone;
@@ -171,15 +166,12 @@ fn main() {
 
     let camera = Camera::new(
         Vec3::new(0.0, 2.0, 8.0),
-        Vec3::ZERO,
+        Vec3::new(0.0, 0.35, 0.0),
         Vec3::Y,
         16.0 / 9.0,
         45.0,
     );
-
     let mut film = Film::new(1200, 675);
-
-    let start = Instant::now();
 
     render(
         &camera,
@@ -188,12 +180,24 @@ fn main() {
         Vec3::new(0.001, 0.002, 0.008),
     );
 
-    let elapsed = start.elapsed();
 
-    println!("Render time: {:.2?}", elapsed);
+    
+    println!("Starting Chaos Emerald Ray Tracer...");
+    println!("Resolution: {}x{}", film.width(), film.height());
 
-    film.save("emerald_test.png")
-        .expect("Failed to save emerald image");
 
-    println!("Rendered emerald_test.png!");
+    render(
+        &camera,
+        &mut film,
+        &scene,
+        Vec3::new(0.001, 0.002, 0.008),
+    );
+
+
+    film.save("chaos_emerald.png")
+        .expect("Failed to save chaos_emerald.png");
+
+    println!("Rendering completed successfully!");
+    println!("Output: chaos_emerald.png");
+
 }

@@ -48,20 +48,6 @@ impl Scene {
         closest_hit
     }
 
-    pub fn any_hit(
-        &self,
-        ray: &Ray,
-        t_min: f32,
-        t_max: f32,
-    ) -> bool {
-        for shape in &self.shapes {
-            if shape.hit(ray, t_min, t_max).is_some() {
-                return true;
-            }
-        }
-
-        false
-    }
 }
 
 impl Default for Scene {

@@ -62,28 +62,9 @@ impl PolyMesh {
         ]
     }
 
-    pub fn vertices(&self) -> &[Vec3] {
-        &self.vertices
-    }
-
-    pub fn normals(&self) -> &[Vec3] {
-        &self.normals
-    }
-
-    pub fn triangles(&self) -> &[TriangleIndices] {
-        &self.triangles
-    }
 }
 
 impl Shape for PolyMesh {
-    fn transform(&self) -> &Transform {
-        &self.transform
-    }
-
-    fn material(&self) -> &Material {
-        &self.material
-    }
-
     fn hit(
         &self,
         ray: &Ray,
@@ -102,7 +83,7 @@ impl Shape for PolyMesh {
         let mut closest_hit: Option<Hit> = None;
         let mut closest_t = t_max;
 
-       for (facet_id, triangle) in self.triangles.iter().enumerate() {
+       for triangle in self.triangles.iter() {
 
             let vertices = self.triangle_vertices(triangle);
             let normals = self.triangle_normals(triangle);
@@ -121,7 +102,6 @@ impl Shape for PolyMesh {
             );
 
             if let Some(local_hit) = triangle_hit {
-
                 if local_hit.t < t_min || local_hit.t > closest_t {
                     continue;
                 }
@@ -132,12 +112,8 @@ impl Shape for PolyMesh {
                 let world_normal =
                     self.transform.normal_to_world(local_hit.normal);
 
-                closest_t = local_hit.t;
-
-                
-                let local_centroid = (
-                    vertices[0] + vertices[1] + vertices[2]
-                ) / 3.0;
+                let local_centroid =
+                    (vertices[0] + vertices[1] + vertices[2]) / 3.0;
 
                 let world_centroid =
                     self.transform.point_to_world(local_centroid);
@@ -149,12 +125,8 @@ impl Shape for PolyMesh {
                     point: world_point,
                     normal: world_normal,
                     material: self.material.clone(),
-                    u: 0.0,
-                    v: 0.0,
-                    facet_id: Some(facet_id),
                     facet_centroid: Some(world_centroid),
                 });
-
             }
         }
 

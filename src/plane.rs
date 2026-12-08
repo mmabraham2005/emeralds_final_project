@@ -24,13 +24,6 @@ impl Plane {
 }
 
 impl Shape for Plane {
-    fn transform(&self) -> &Transform {
-        &self.transform
-    }
-
-    fn material(&self) -> &Material {
-        &self.material
-    }
 
     fn hit(
         &self,
@@ -86,9 +79,6 @@ impl Shape for Plane {
             point: world_point,
             normal: world_normal,
             material: self.material.clone(),
-            u: 0.0,
-            v: 0.0,
-            facet_id: None,
             facet_centroid: None,
         })
     }

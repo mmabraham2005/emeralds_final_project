@@ -38,13 +38,6 @@ impl Transform {
         Self { matrix, inverse }
     }
 
-    pub fn matrix(&self) -> Mat4 {
-        self.matrix
-    }
-
-    pub fn inverse(&self) -> Mat4 {
-        self.inverse
-    }
 
     pub fn point_to_local(&self, point: Vec3) -> Vec3 {
         self.inverse.transform_point3(point)
@@ -56,10 +49,6 @@ impl Transform {
 
     pub fn point_to_world(&self, point: Vec3) -> Vec3 {
         self.matrix.transform_point3(point)
-    }
-
-    pub fn vector_to_world(&self, vector: Vec3) -> Vec3 {
-        self.matrix.transform_vector3(vector)
     }
 
     pub fn normal_to_world(&self, normal: Vec3) -> Vec3 {
