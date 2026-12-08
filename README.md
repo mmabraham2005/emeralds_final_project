@@ -136,7 +136,7 @@ cargo run --release
 The renderer generates the final image:
 
 ```text
-chaos_emerald.png
+images/chaos_emerald.png
 ```
 
 The first build downloads and compiles the dependencies specified in `Cargo.toml`.
@@ -188,8 +188,8 @@ emeralds_final_project/
 ├── Cargo.toml
 ├── Cargo.lock
 ├── README.md
-├── chaos_emerald.png
 ├── images/
+│   ├── chaos_emerald.png
 │   ├── before_after.png
 │   └── bug_fix.png
 └── src/
@@ -254,7 +254,7 @@ Rust dependencies are listed in `Cargo.toml` and managed through Cargo.
 ## Final Project Deliverables
 
 - **Source code:** [GitHub repository](https://github.com/mmabraham2005/emeralds_final_project)
-- **Final render:** `emerald_test.png`
+- **Final render:** `chaos_emerald.png`
 - **Before-and-after comparison:** **_implement here_**
 - **Bug/fix demonstration:** **_implement here_**
 - **Poster:** **_implement here_**
