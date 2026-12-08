@@ -257,16 +257,9 @@ emeralds_final_project/
 The following academic sources informed the project's rendering techniques and implementation.
 
 1. Whitted, T. (1980). "An Improved Illumination Model for Shaded Display." *Communications of the ACM*, 23(6), 343–349. https://doi.org/10.1145/358876.358882
+2. S. Guy and C. Soler, “Graphics Gems Revisited: Fast and Physically-Based Rendering of Gemstones,” ACM Transactions on Graphics, vol. 23, no. 3, pp. 231–238, 2004. doi: 10.1145/1015706.1015708.
+3. Y. Sun, F. D. Fracchia, and M. S. Drew, “Rendering Diamonds,” Proceedings of the 11th Western Computer Graphics Symposium, pp. 9–15, 2000
 
-   Provides the foundation for recursive ray tracing, including reflection, refraction, and illumination calculations.
-
-2. Schlick, C. (1994). "An Inexpensive BRDF Model for Physically-based Rendering." *Computer Graphics Forum*, 13(3), 233–246. https://doi.org/10.1111/1467-8659.1330233
-
-   Provides the basis for the Schlick approximation used to calculate angle-dependent Fresnel reflectance.
-
-3. Pharr, M., Jakob, W., & Humphreys, G. (2023). *Physically Based Rendering: From Theory to Implementation* (4th ed.). MIT Press. https://pbr-book.org/4ed/
-
-   Provides additional background on physically based light transport, dielectric materials, refraction, and absorption.
 
 
 ## Third-Party Assets and Acknowledgments
