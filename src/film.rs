@@ -47,4 +47,7 @@ impl Film {
 
         image.save(filename)
     }
+    pub fn pixels_mut(&mut self) -> &mut [Vec3] {
+        &mut self.pixels
+    }
 }

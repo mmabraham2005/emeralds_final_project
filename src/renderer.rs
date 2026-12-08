@@ -6,6 +6,7 @@ use crate::film::Film;
 use crate::ray::Ray;
 use crate::scene::Scene;
 use std::f32::consts::{PI, TAU};
+use rayon::prelude::*;
 
 use crate::refraction::{
     refract,
@@ -14,6 +15,7 @@ use crate::refraction::{
 };
 
 const EPS: f32 = 0.001;
+const MIN_THROUGHPUT: f32 = 0.01;
 const MAX_DEPTH: u32 = 6;
 
 pub fn render(
@@ -25,14 +27,19 @@ pub fn render(
     let width = film.width();
     let height = film.height();
 
-    for y in 0..height {
-        for x in 0..width {
-            let offsets = [
-                (0.25, 0.25),
-                (0.75, 0.25),
-                (0.25, 0.75),
-                (0.75, 0.75),
-            ];
+    let offsets = [
+        (0.25, 0.25),
+        (0.75, 0.25),
+        (0.25, 0.75),
+        (0.75, 0.75),
+    ];
+
+    film.pixels_mut()
+        .par_iter_mut()
+        .enumerate()
+        .for_each(|(index, pixel)| {
+            let x = index as u32 % width;
+            let y = index as u32 / width;
 
             let mut color = Vec3::ZERO;
 
@@ -53,14 +60,10 @@ pub fn render(
 
             color /= offsets.len() as f32;
 
-            film.set_pixel(
-                x,
-                y,
-                color.clamp(Vec3::ZERO, Vec3::ONE),
-            );
-        }
-    }
+            *pixel = color.clamp(Vec3::ZERO, Vec3::ONE);
+        });
 }
+
 
 fn trace_ray(
     ray: Ray,
@@ -69,9 +72,53 @@ fn trace_ray(
     depth: u32,
     inside: bool,
 ) -> Vec3 {
-    if depth == 0 {
-        return background;
+    let red = trace_ray_channel(
+        ray,
+        scene,
+        background,
+        depth,
+        inside,
+        0,
+        1.0,
+    );
+
+    let green = trace_ray_channel(
+        ray,
+        scene,
+        background,
+        depth,
+        inside,
+        1,
+        1.0,
+    );
+
+    let blue = trace_ray_channel(
+        ray,
+        scene,
+        background,
+        depth,
+        inside,
+        2,
+        1.0,
+    );
+
+    Vec3::new(red, green, blue)
+}
+
+fn trace_ray_channel(
+    ray: Ray,
+    scene: &Scene,
+    background: Vec3,
+    depth: u32,
+    inside: bool,
+    channel: usize,
+    throughput: f32,
+) -> f32 {
+    if depth == 0 || throughput < MIN_THROUGHPUT {
+        return 0.0;
     }
+
+    let component = |color: Vec3| color.to_array()[channel];
 
     let hit = match scene.hit(
         &ray,
@@ -79,17 +126,23 @@ fn trace_ray(
         f32::INFINITY,
     ) {
         Some(hit) => hit,
-        None => return space_background(ray.direction(), background),
+        None => {
+            return component(
+                space_background(ray.direction(), background)
+            );
+        }
     };
 
-    let refractive_index = hit.material.refractive_index;
+    let refractive_index =
+        hit.material.ior_rgb.to_array()[channel];
 
+    // Opaque surfaces use the existing lighting calculation.
     if refractive_index <= 1.0001 {
-        return shade_pixel(
+        return component(shade_pixel(
             &hit,
             ray.origin(),
             scene,
-        );
+        ));
     }
 
     let incident = ray.direction().normalize();
@@ -109,10 +162,29 @@ fn trace_ray(
         refractive_index
     };
 
+    // Apply absorption along the segment inside the gemstone.
+    let segment_attenuation = if inside {
+        let distance = hit.t * ray.direction().length();
+        let absorption =
+            hit.material.absorption.to_array()[channel];
+
+        (-absorption * distance).exp()
+    } else {
+        1.0
+    };
+
+    let path_throughput =
+        throughput * segment_attenuation;
+
+    if path_throughput < MIN_THROUGHPUT {
+        return 0.0;
+    }
+
     let cos_theta = (-incident)
         .dot(normal)
         .clamp(0.0, 1.0);
 
+    // Reflection.
     let reflected_direction = reflect(
         incident,
         normal,
@@ -121,14 +193,6 @@ fn trace_ray(
     let reflected_ray = Ray::new(
         hit.point + normal * EPS,
         reflected_direction,
-    );
-
-    let reflected_color = trace_ray(
-        reflected_ray,
-        scene,
-        background,
-        depth - 1,
-        inside,
     );
 
     let refracted_direction = refract(
@@ -145,43 +209,47 @@ fn trace_ray(
         None => 1.0,
     };
 
+    let reflected_color = trace_ray_channel(
+        reflected_ray,
+        scene,
+        background,
+        depth - 1,
+        inside,
+        channel,
+        path_throughput * reflectance,
+    );
+
     let mut color = reflected_color * reflectance;
 
+    // Refraction.
     if let Some(direction) = refracted_direction {
         let refracted_ray = Ray::new(
             hit.point - normal * EPS,
             direction,
         );
 
-        let refracted_color = trace_ray(
+        let refracted_color = trace_ray_channel(
             refracted_ray,
             scene,
             background,
             depth - 1,
             entering,
+            channel,
+            path_throughput * (1.0 - reflectance),
         );
 
         color += refracted_color * (1.0 - reflectance);
     }
 
-    if inside {
-        let distance = hit.t * ray.direction().length();
-        let absorption = hit.material.absorption;
+    // Apply absorption to the returned light.
+    color *= segment_attenuation;
 
-        let attenuation = Vec3::new(
-            (-absorption.x * distance).exp(),
-            (-absorption.y * distance).exp(),
-            (-absorption.z * distance).exp(),
-        );
-
-        color *= attenuation;
-    }
-
+    // Preserve the existing facet-based lighting.
     let surface_color = hit.material.diffuse * 0.02;
-    color += surface_color;
+    color += component(surface_color);
 
     let facet_lighting = facet_surface_lighting(&hit, scene);
-    color += facet_lighting * 0.65;
+    color += component(facet_lighting) * 0.65;
 
     let highlights = gemstone_highlights(
         &hit,
@@ -191,18 +259,23 @@ fn trace_ray(
         reflectance,
     );
 
-    color += highlights * 1.0;
+    color += component(highlights);
 
     if !inside {
-        color += transmitted_facet_light(
+        let transmitted = transmitted_facet_light(
             &hit,
             &ray,
             scene,
             normal,
+            channel,
         );
+
+        color += component(transmitted);
     }
+
     color
 }
+
 
 fn light_transmittance(
     origin: Vec3,
@@ -314,7 +387,6 @@ fn light_transmittance(
 
     transmission
 }
-
 pub fn shade_pixel(
     hit: &crate::hit::Hit,
     eye: Vec3,
@@ -333,52 +405,95 @@ pub fn shade_pixel(
     let mut color = ambient;
 
     for light in &scene.lights {
-        let to_light = light.position - p;
-        let distance = to_light.length();
-        let l = to_light / distance;
+        let light_direction = (p - light.position).normalize();
 
-        let shadow_origin = p + n * EPS;
+        let helper = if light_direction.y.abs() < 0.9 {
+            Vec3::Y
+        } else {
+            Vec3::X
+        };
 
-        let light_transmission = light_transmittance(
-            shadow_origin,
-            l,
-            distance - EPS,
-            scene,
-        );
+        let tangent = light_direction.cross(helper).normalize();
+        let bitangent = light_direction.cross(tangent).normalize();
 
-        if light_transmission.max_element() <= 0.001 {
-            continue;
+        let r = light.radius;
+
+        let offsets = [
+            tangent * r,
+            -tangent * r,
+            bitangent * r,
+            -bitangent * r,
+        ];
+
+        let is_floor = hit.material.refractive_index <= 1.0001;
+
+        let sample_count = if is_floor && r > EPS {
+            4
+        } else {
+            1
+        };
+
+        let mut light_contribution = Vec3::ZERO;
+
+        for offset in offsets.iter().take(sample_count) {
+            let sample_position = light.position + *offset;
+
+            let to_light = sample_position - p;
+            let distance = to_light.length();
+
+            if distance <= EPS {
+                continue;
+            }
+
+            let l = to_light / distance;
+            let shadow_origin = p + n * EPS;
+
+            let light_transmission = light_transmittance(
+                shadow_origin,
+                l,
+                distance - EPS,
+                scene,
+            );
+
+            if light_transmission.max_element() <= 0.001 {
+                continue;
+            }
+
+            let diffuse_factor = n.dot(l).max(0.0);
+
+            let diffuse =
+                diffuse_color * light.intensity * diffuse_factor;
+
+            let transmitted_factor = (-n.dot(l)).max(0.0);
+
+            let transmitted_diffuse =
+                diffuse_color
+                * light.intensity
+                * transmitted_factor
+                * light_transmission;
+
+            let h = (l + v).normalize();
+
+            let specular_factor = n.dot(h)
+                .max(0.0)
+                .powf(hit.material.shininess);
+
+            let specular =
+                hit.material.specular
+                * light.intensity
+                * specular_factor;
+
+            light_contribution +=
+                (diffuse + specular) * light_transmission
+                + transmitted_diffuse;
         }
 
-        let diffuse_factor = n.dot(l).max(0.0);
-
-        let diffuse =
-            diffuse_color * light.intensity * diffuse_factor;
-
-        let transmitted_factor = (-n.dot(l)).max(0.0);
-
-        let transmitted_diffuse =
-            diffuse_color
-            * light.intensity
-            * transmitted_factor
-            * light_transmission;
-
-        let h = (l + v).normalize();
-
-        let specular_factor = n.dot(h)
-            .max(0.0)
-            .powf(hit.material.shininess);
-
-        let specular =
-            hit.material.specular
-            * light.intensity
-            * specular_factor;
-
-        color += (diffuse + specular) * light_transmission + transmitted_diffuse;
+        color += light_contribution / sample_count as f32;
     }
 
     color
 }
+
 fn gemstone_highlights(
     hit: &crate::hit::Hit,
     eye: Vec3,
@@ -406,16 +521,16 @@ fn gemstone_highlights(
             continue;
         }
 
-        let shadow_ray = Ray::new(
-            p + n * EPS,
+        let shadow_origin = p + n * EPS;
+
+        let transmission = light_transmittance(
+            shadow_origin,
             l,
+            distance - EPS,
+            scene,
         );
 
-        if scene.any_hit(
-            &shadow_ray,
-            EPS,
-            distance - EPS,
-        ) {
+        if transmission.max_element() <= 0.001 {
             continue;
         }
 
@@ -429,7 +544,7 @@ fn gemstone_highlights(
             * light.intensity
             * specular_factor;
 
-        highlights += specular * reflectance;
+        highlights += specular * reflectance * transmission;
     }
 
     highlights
@@ -453,22 +568,23 @@ fn facet_surface_lighting(
 
         let light_direction = to_light / distance;
 
-        let diffuse_factor = normal.dot(light_direction).max(0.0);
+        let diffuse_factor =
+            normal.dot(light_direction).max(0.0);
 
         if diffuse_factor <= 0.0 {
             continue;
         }
 
-        let shadow_ray = Ray::new(
-            hit.point + normal * EPS,
+        let shadow_origin = hit.point + normal * EPS;
+
+        let transmission = light_transmittance(
+            shadow_origin,
             light_direction,
+            distance - EPS,
+            scene,
         );
 
-        if scene.any_hit(
-            &shadow_ray,
-            EPS,
-            distance - EPS,
-        ) {
+        if transmission.max_element() <= 0.001 {
             continue;
         }
 
@@ -479,6 +595,7 @@ fn facet_surface_lighting(
             hit.material.diffuse
             * light.intensity
             * diffuse_factor
+            * transmission
             * distance_attenuation;
     }
 
@@ -490,10 +607,11 @@ fn transmitted_facet_light(
     ray: &Ray,
     scene: &Scene,
     normal: Vec3,
+    channel: usize,
 ) -> Vec3 {
     let mut transmitted_color = Vec3::ZERO;
 
-    let refractive_index = hit.material.refractive_index;
+    let refractive_index = hit.material.ior_rgb.to_array()[channel];
 
     if refractive_index <= 1.0001 {
         return transmitted_color;
@@ -559,15 +677,13 @@ fn transmitted_facet_light(
     let exit_transmission = 1.0 - exit_reflectance;
 
     let internal_distance = exit_hit.t;
-    let absorption = hit.material.absorption;
+    let absorption =
+        hit.material.absorption.to_array()[channel];
 
-    let attenuation = Vec3::new(
-        (-absorption.x * internal_distance).exp(),
-        (-absorption.y * internal_distance).exp(),
-        (-absorption.z * internal_distance).exp(),
+    let attenuation = Vec3::splat(
+        (-absorption * internal_distance).exp(),
     );
-
-    for light in &scene.lights {
+        for light in &scene.lights {
         let to_light = light.position - exit_hit.point;
         let light_distance = to_light.length();
 
@@ -639,6 +755,7 @@ fn transmitted_facet_light(
     transmitted_color
 }
 
+
 fn space_background(direction: Vec3, base: Vec3) -> Vec3 {
     let direction = direction.normalize();
 
@@ -647,7 +764,7 @@ fn space_background(direction: Vec3, base: Vec3) -> Vec3 {
 
     let v = (direction.y.clamp(-1.0, 1.0).acos() / PI)
         .clamp(0.0, 0.999999);
-
+    
     let grid_width = 500.0;
     let grid_height = 250.0;
 
@@ -663,34 +780,80 @@ fn space_background(direction: Vec3, base: Vec3) -> Vec3 {
     let seed = cell_x * 127.1 + cell_y * 311.7;
     let random = (seed.sin() * 43758.5453).fract().abs();
 
-    if random < 0.96 {
-        return base;
+    let mut color = base;
+
+    if random >= 0.96 {
+        let center_x = (seed * 1.7).sin().abs();
+        let center_y = (seed * 2.3).cos().abs();
+
+        let dx = local_x - center_x;
+        let dy = local_y - center_y;
+        let distance = (dx * dx + dy * dy).sqrt();
+
+        let radius = 0.065 + random * 0.045;
+        let glow_radius = radius * 2.0;
+
+        if distance <= glow_radius {
+            let brightness = 0.70 + random * 0.70;
+
+            let core = (1.0 - distance / radius).clamp(0.0, 1.0);
+            let glow = (-distance * distance
+                / (2.0 * glow_radius * glow_radius)).exp();
+
+            let star_intensity =
+                brightness * (core.powf(0.5) * 1.0 + glow * 0.10);
+
+            let star_color = Vec3::new(0.85, 0.90, 1.0);
+
+            color += star_color * star_intensity;
+        }
+    }
+    color
+}
+
+fn shooting_stars(u: f32, v: f32) -> Vec3 {
+    let trails = [
+        (0.24, 0.46, 0.29, 0.44),
+        (0.38, 0.35, 0.43, 0.33),
+        (0.65, 0.58, 0.70, 0.56),
+        (0.78, 0.28, 0.82, 0.26),
+    ];
+
+    let mut result = Vec3::ZERO;
+    let px = u * 2.0;
+
+    for (x0, y0, x1, y1) in trails {
+        let x0 = x0 * 2.0;
+        let x1 = x1 * 2.0;
+
+        let vx = x1 - x0;
+        let vy = y1 - y0;
+        let length_squared = vx * vx + vy * vy;
+
+        let t = (((px - x0) * vx + (v - y0) * vy)
+            / length_squared)
+            .clamp(0.0, 1.0);
+
+        let closest_x = x0 + t * vx;
+        let closest_y = y0 + t * vy;
+
+        let dx = px - closest_x;
+        let dy = v - closest_y;
+        let distance = (dx * dx + dy * dy).sqrt();
+
+        let core_width: f32 = 0.0018;
+        let glow_width: f32 = 0.006;
+
+        let core = (-distance * distance
+            / (2.0 * core_width * core_width)).exp();
+
+        let glow = (-distance * distance
+            / (2.0 * glow_width * glow_width)).exp();
+
+        let intensity = core * 0.65 + glow * 0.08;
+
+        result += Vec3::new(0.82, 0.91, 1.0) * intensity;
     }
 
-    let center_x = (seed * 1.7).sin().abs();
-    let center_y = (seed * 2.3).cos().abs();
-
-    let dx = local_x - center_x;
-    let dy = local_y - center_y;
-
-    let distance = (dx * dx + dy * dy).sqrt();
-
-    let radius = 0.045 + random * 0.035;
-
-    let glow_radius = radius * 2.0;
-
-    if distance > glow_radius {
-        return base;
-    }
-
-    let brightness = 0.70 + random * 0.70;
-
-    let core = (1.0 - distance / radius).clamp(0.0, 1.0);
-    let glow = (-distance * distance / (2.0 * glow_radius * glow_radius)).exp();
-
-    let star_intensity = brightness * (core.powf(0.5) * 1.0 + glow * 0.10);
-
-    let star_color = Vec3::new(0.85, 0.90, 1.0);
-
-    base + star_color * star_intensity
+    result
 }
