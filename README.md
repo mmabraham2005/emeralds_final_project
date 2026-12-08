@@ -188,7 +188,12 @@ Both images use the same scene, gemstone geometry, camera position, lighting, an
 
 **Hardware used for the recorded render:**
 
-**_implement here_**
+**Hardware used for the recorded render:**
+- **CPU:** 13th Gen Intel Core i7-1355U (10 cores, 12 logical processors)
+- **RAM:** 16 GB DDR4 (2667 MT/s)
+- **GPU:** Intel Iris Xe Graphics
+- **Operating System:** Windows 11
+- **Rendering:** Rust release build with Rayon CPU parallelization. The renderer uses the CPU; the GPU is not used for rendering.
 
 ## Project Structure
 
