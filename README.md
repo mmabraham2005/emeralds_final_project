@@ -151,9 +151,9 @@ cargo run --release
 
 The renderer uses the scene and camera configuration in `main.rs`. The output is saved as `chaos_emerald.png`.
 
-The before-and-after and bug/fix comparison images are included in the repository under the `images/` directory. 
-
 ## Before and After: Conventional Shading vs. Gemstone Rendering
+
+The before-and-after and bug/fix comparison images are included in the repository under the `images/` directory. 
 
 The before image shows the seven gemstones rendered using conventional surface lighting. Their appearance is determined primarily by diffuse and specular lighting calculations. Although the gemstones have faceted geometry and distinct base colors, the rendering does not simulate the way light travels through transparent gemstone materials. This is the original implementation I had when originally rendering the gems.
 
