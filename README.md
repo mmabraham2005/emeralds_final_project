@@ -268,13 +268,10 @@ The following academic sources informed the project's rendering techniques and i
 
    Provides additional background on physically based light transport, dielectric materials, refraction, and absorption.
 
-These references also appear on the final project poster.
 
 ## Third-Party Assets and Acknowledgments
 
 The gemstone geometry and space background are procedurally generated within the project. No external gemstone models or texture images are used.
-
-Rust dependencies are listed in `Cargo.toml` and managed through Cargo.
 
 ## Final Project Deliverables
 
