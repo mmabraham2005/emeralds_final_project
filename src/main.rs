@@ -185,19 +185,10 @@ fn main() {
     println!("Starting Chaos Emerald Ray Tracer...");
     println!("Resolution: {}x{}", film.width(), film.height());
 
-
-    render(
-        &camera,
-        &mut film,
-        &scene,
-        Vec3::new(0.001, 0.002, 0.008),
-    );
-
-
-    film.save("chaos_emerald.png")
+    film.save("images/chaos_emerald.png")
         .expect("Failed to save chaos_emerald.png");
 
     println!("Rendering completed successfully!");
-    println!("Output: chaos_emerald.png");
+    println!("Output: images/chaos_emerald.png");
 
 }
