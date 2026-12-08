@@ -162,7 +162,7 @@ The renderer uses the scene and camera configuration in `main.rs`. The output is
 
 ## Before and After: Conventional Shading vs. Gemstone Rendering
 
-The before-and-after and bug/fix comparison images are included in the repository under the `images/` directory. 
+The before-and-after images are included in the repository under the `images/` directory. 
 
 The before image shows the seven gemstones rendered using conventional surface lighting. Their appearance is determined primarily by diffuse and specular lighting calculations. Although the gemstones have faceted geometry and distinct base colors, the rendering does not simulate the way light travels through transparent gemstone materials. This is the original implementation I had when originally rendering the gems.
 
@@ -171,6 +171,17 @@ The after image uses the complete gemstone rendering implementation. It adds rec
 These techniques make the gemstones appear more like transparent cut stones rather than opaque colored objects. Their appearance depends not only on their surface orientation and lighting, but also on the interaction of light with their material properties and internal geometry.
 
 Both images use the same scene, gemstone geometry, camera position, lighting, and background.
+
+## Bug/Fix Demonstration: Incorrect Triangle Normals
+
+The bug/fix comparison images are included in the repository under the `images/` directory. 
+
+The initial gemstone geometry had inconsistent triangle winding, which caused some facet normals to point inward rather than outward. Since the renderer uses surface normals to calculate lighting, incorrect normal directions could cause facets to respond incorrectly to illumination.
+
+I corrected this in `gemstone.rs` by calculating each triangle's geometric normal using the cross product of its edges. I then checked the normal against the triangle's centroid. If the normal pointed inward, I reversed the triangle's vertex winding to produce an outward-facing normal.
+
+The comparison uses a single green emerald with the same geometry, material, camera, lighting, and background in both renders. The only difference is whether the normal-direction correction is enabled.
+
 
 ## Rendering Configuration and Measurements
 
@@ -269,7 +280,7 @@ Rust dependencies are listed in `Cargo.toml` and managed through Cargo.
 
 - **Source code:** [GitHub repository](https://github.com/mmabraham2005/emeralds_final_project)
 - **Final render:** `chaos_emerald.png`
-- **Before-and-after comparison:** **_implement here_**
-- **Bug/fix demonstration:** **_implement here_**
+- **Before-and-after comparison:** `chaos_emerald_before.png, chaos_emerald_after.png`
+- **Bug/fix demonstration:** `bug_before.png, bug_after.png`
 - **Poster:** **_implement here_**
 - **5-minute narrated video:** **_implement here_**
