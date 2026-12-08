@@ -1,0 +1,252 @@
+# Chaos Emerald Ray Tracer
+
+A Rust-based ray tracer developed for the CS 116A final project. This project procedurally models and renders all seven Chaos Emeralds (from the hit video game series: Sonic the Hedgehog), focusing on realistic gemstone appearance through reflection, refraction, Fresnel effects, dispersion, and light absorption.
+
+The goal is to demonstrate how light interacts with faceted transparent materials and how those interactions affect the appearance of individual gemstone facets.
+
+---
+
+## Final Render
+**_implement here_**
+
+The scene features seven procedurally generated gemstones, each with a distinct color and optical material profile, arranged under studio lighting against a starfield background.
+
+## Features
+
+- **Procedural gemstone geometry:** Creates seven-sided faceted gemstones with a table, crown, girdle, and pointed pavilion.
+- **Recursive reflection and refraction:** Traces reflected and transmitted rays through gemstone surfaces.
+- **Snell's law:** Calculates refracted ray directions using each material's refractive index.
+- **Fresnel reflection:** Uses Schlick's approximation to calculate angle-dependent reflection and transmission.
+- **Total internal reflection:** Handles rays that cannot exit a gemstone and instead reflect internally.
+- **Beer–Lambert absorption:** Attenuates light traveling through gemstones based on absorption coefficients and distance traveled.
+- **RGB dispersion:** Uses separate refractive indices for red, green, and blue light to produce wavelength-dependent ray paths.
+- **Facet-dependent lighting:** Uses facet orientation and light-path information to create variation across gemstone surfaces.
+- **Transparent shadow attenuation:** Accounts for absorption and Fresnel transmission when light travels through transparent objects.
+- **Anti-aliasing:** Uses 2×2 supersampling to reduce jagged edges.
+- **Parallel rendering:** Uses Rayon to distribute rendering work across CPU threads.
+- **Procedural background:** Generates a space environment with stars.
+
+## Course Concepts and Implementation
+
+This project builds on the ray-tracing concepts covered in the second half of CS 116A, extending the renderer with gemstone modeling and light-transport techniques.
+
+**_implement here_**
+
+## How the Renderer Works
+
+### 1. Procedural Gemstone Geometry
+
+Each gemstone is constructed from triangular faces organized into four main regions:
+
+- **Table:** The flat upper surface.
+- **Crown:** The angled facets above the girdle.
+- **Girdle:** The widest region surrounding the gemstone.
+- **Pavilion:** The lower facets that converge toward a bottom point.
+
+The geometry is generated programmatically rather than loaded from an external 3D model.
+
+### 2. Reflection and Refraction
+
+When a ray intersects a gemstone, the renderer calculates the reflected and refracted directions.
+
+Snell's law determines the direction of transmitted light based on the refractive indices of the surrounding medium and gemstone.
+
+The renderer also uses Schlick's approximation to estimate Fresnel reflectance. This allows the amount of reflected and transmitted light to vary with the angle at which light meets the gemstone surface.
+
+Total internal reflection is handled when a ray inside a gemstone cannot pass through the boundary and is reflected back into the material.
+
+### 3. Beer–Lambert Absorption
+
+Light loses intensity as it travels through a gemstone. The renderer models this behavior using the Beer–Lambert law:
+
+\[
+T(d) = e^{-\sigma_a d}
+\]
+
+where:
+
+- \(T(d)\) is the remaining light transmission.
+- \(\sigma_a\) is the absorption coefficient.
+- \(d\) is the distance traveled through the material.
+
+Different absorption coefficients for red, green, and blue light allow each gemstone to produce a distinct transmitted color.
+
+### 4. Dispersion
+
+The renderer uses different refractive indices for the red, green, and blue color channels.
+
+Each channel follows its own refracted path, allowing wavelength-dependent separation of light within the gemstone.
+
+### 5. Facet-Dependent Lighting
+
+The appearance of a faceted gemstone depends on the orientation of its surfaces and how light travels through the material.
+
+The renderer accounts for facet orientation and transmitted lighting to create variation across individual gemstone faces rather than treating the gemstone as a uniformly colored transparent object.
+
+## Gemstone Materials
+
+The scene contains seven gemstones:
+
+- Red
+- Yellow
+- Blue
+- Green
+- Cyan
+- Purple
+- White
+
+Three optical material profiles are used to introduce variation in the gemstones' appearance.
+
+| Material profile | Red IOR | Green IOR | Blue IOR | Shininess |
+|---|---:|---:|---:|---:|
+| Garnet-like | 1.73 | 1.74 | 1.75 | 120 |
+| Sapphire-like | 1.76 | 1.77 | 1.78 | 160 |
+| Emerald-like | 1.57 | 1.58 | 1.59 | 90 |
+
+These are stylized rendering profiles inspired by gemstone materials, not measured optical data for specific specimens. Each gemstone also has its own diffuse color and absorption coefficients.
+
+## Requirements
+
+- Rust toolchain
+- Cargo (included with Rust)
+
+## Build and Run
+
+The project uses Cargo to manage dependencies and compile the ray tracer.
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/mmabraham2005/emeralds_final_project.git
+cd emeralds_final_project
+```
+
+### 2. Build the optimized release version
+
+```bash
+cargo build --release
+```
+
+### 3. Run the renderer
+
+```bash
+cargo run --release
+```
+
+The renderer generates the final image:
+
+```text
+chaos_emerald.png
+```
+
+The first build downloads and compiles the dependencies specified in `Cargo.toml`.
+
+### Reproducing the Render
+
+To regenerate the final render from the source code, run:
+
+```bash
+cargo run --release
+```
+
+The renderer uses the scene and camera configuration in `main.rs`. The output is saved as `chaos_emerald.png`.
+
+The before-and-after and bug/fix comparison images are included in the repository under the `images/` directory. **_implement here_**
+
+
+## Rendering Configuration and Measurements
+
+| Setting | Value |
+|---|---:|
+| Image resolution | 1200 × 675 |
+| Aspect ratio | 16:9 |
+| Supersampling | 2 × 2 samples per pixel |
+| Number of gemstones | 7 |
+| Gemstone mesh | 7 sides per stone |
+| Rendering method | CPU ray tracing |
+| Parallelization | Rayon |
+| Output format | PNG |
+| Recorded release render time | Approximately 211.5 seconds |
+
+**Hardware used for the recorded render:**
+
+**_implement here_**
+
+## Project Structure
+
+```text
+emeralds_final_project/
+├── Cargo.toml
+├── Cargo.lock
+├── README.md
+├── chaos_emerald.png
+├── images/
+│   ├── before_after.png
+│   └── bug_fix.png
+└── src/
+    ├── main.rs
+    ├── camera.rs
+    ├── film.rs
+    ├── ray.rs
+    ├── transform.rs
+    ├── material.rs
+    ├── light.rs
+    ├── hit.rs
+    ├── shape.rs
+    ├── plane.rs
+    ├── triangle.rs
+    ├── poly_mesh.rs
+    ├── gemstone.rs
+    ├── scene.rs
+    └── renderer.rs
+```
+
+### Important Source Files
+
+| File | Responsibility |
+|---|---|
+| `main.rs` | Creates the camera, scene, gemstones, and rendering configuration |
+| `gemstone.rs` | Procedurally generates the faceted gemstone geometry |
+| `poly_mesh.rs` | Stores triangular meshes and performs mesh intersections |
+| `triangle.rs` | Implements ray-triangle intersection |
+| `renderer.rs` | Performs ray tracing, lighting, reflection, refraction, absorption, dispersion, and supersampling |
+| `refraction.rs` | Contains refraction, reflection, and Fresnel calculations |
+| `material.rs` | Defines diffuse, specular, refractive, dispersion, and absorption properties |
+| `scene.rs` | Stores scene geometry and lights |
+| `film.rs` | Stores and saves the rendered image |
+| `camera.rs` | Defines the camera and generates primary rays |
+| `transform.rs` | Handles object-space and world-space transformations |
+
+
+## Academic References
+
+The following academic sources informed the project's rendering techniques and implementation.
+
+1. Whitted, T. (1980). "An Improved Illumination Model for Shaded Display." *Communications of the ACM*, 23(6), 343–349. https://doi.org/10.1145/358876.358882
+
+   Provides the foundation for recursive ray tracing, including reflection, refraction, and illumination calculations.
+
+2. Schlick, C. (1994). "An Inexpensive BRDF Model for Physically-based Rendering." *Computer Graphics Forum*, 13(3), 233–246. https://doi.org/10.1111/1467-8659.1330233
+
+   Provides the basis for the Schlick approximation used to calculate angle-dependent Fresnel reflectance.
+
+3. Pharr, M., Jakob, W., & Humphreys, G. (2023). *Physically Based Rendering: From Theory to Implementation* (4th ed.). MIT Press. https://pbr-book.org/4ed/
+
+   Provides additional background on physically based light transport, dielectric materials, refraction, and absorption.
+
+These references also appear on the final project poster.
+
+## Third-Party Assets and Acknowledgments
+
+The gemstone geometry and space background are procedurally generated within the project. No external gemstone models or texture images are used.
+
+Rust dependencies are listed in `Cargo.toml` and managed through Cargo.
+
+## Final Project Deliverables
+
+- **Source code:** [GitHub repository](https://github.com/mmabraham2005/emeralds_final_project)
+- **Final render:** `emerald_test.png`
+- **Before-and-after comparison:** **_implement here_**
+- **Bug/fix demonstration:** **_implement here_**
+- **Poster:** **_implement here_**
+- **5-minute narrated video:** **_implement here_**
