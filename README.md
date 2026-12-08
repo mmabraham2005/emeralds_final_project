@@ -7,9 +7,9 @@ The goal is to demonstrate how light interacts with faceted transparent material
 ---
 
 ## Final Render
-**_implement here_**
 
 The scene features seven procedurally generated gemstones, each with a distinct color and optical material profile, arranged under studio lighting against a starfield background.
+Found in images/chaos_emerald.png.
 
 ## Features
 
@@ -26,11 +26,20 @@ The scene features seven procedurally generated gemstones, each with a distinct 
 - **Parallel rendering:** Uses Rayon to distribute rendering work across CPU threads.
 - **Procedural background:** Generates a space environment with stars.
 
-## Course Concepts and Implementation
+## Course Concepts and Lecture References
 
-This project builds on the ray-tracing concepts covered in the second half of CS 116A, extending the renderer with gemstone modeling and light-transport techniques.
+This project builds primarily on the second half of CS 116A, extending the ray tracer developed throughout the course.
 
-**_implement here_**
+| Lecture | Topic | Project implementation |
+|---|---|---|
+| Lecture 6 – Ray Tracing | Primary rays, scene traversal, and pixel rendering | `renderer.rs`, `camera.rs`, `film.rs` |
+| Lecture 7 – Intersections | Ray-triangle intersections, hit records, surface normals, and epsilon offsets | `triangle.rs`, `poly_mesh.rs`, `hit.rs` |
+| Lecture 8 – Shading | Ambient, diffuse, and specular lighting | `renderer.rs`, `material.rs` |
+| Lecture 9 – Shadows and Reflection | Shadow rays, recursive reflection, and depth limits | `renderer.rs`, `refraction.rs` |
+| Lecture 10 – Refraction | Snell's law, total internal reflection, Fresnel reflectance, and refractive indices | `refraction.rs`, `renderer.rs`, `material.rs` |
+| Lecture 11 – Meshes | Triangle-mesh geometry, face normals, and mesh construction | `poly_mesh.rs`, `gemstone.rs` |
+| Lecture 12 – Mesh Rendering | Ray intersection and shading of triangle meshes | `triangle.rs`, `poly_mesh.rs`, `renderer.rs` |
+
 
 ## How the Renderer Works
 
